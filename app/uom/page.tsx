@@ -2,9 +2,15 @@ import { pool } from '@/lib/db';
 import { revalidatePath } from 'next/cache';
 import Link from 'next/link';
 
-export default async function UOMPage({ searchParams }: { searchParams: { edit?: string } }) {
+export default async function UOMPage({ 
+  searchParams 
+}: { 
+  searchParams: Promise<{ edit?: string }> 
+}) {
+  const resolvedParams = await searchParams;
+  const editId = resolvedParams.edit;
+
   const { rows: uoms } = await pool.query('SELECT * FROM uom ORDER BY id ASC');
-  const editId = searchParams.edit;
 
   // --- SERVER ACTIONS ---
   async function createUOM(formData: FormData) {

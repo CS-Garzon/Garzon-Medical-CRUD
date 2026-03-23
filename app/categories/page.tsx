@@ -2,9 +2,15 @@ import { pool } from '@/lib/db';
 import { revalidatePath } from 'next/cache';
 import Link from 'next/link';
 
-export default async function CategoriesPage({ searchParams }: { searchParams: { edit?: string } }) {
+export default async function CategoriesPage({ 
+  searchParams 
+}: { 
+  searchParams: Promise<{ edit?: string }> 
+}) {
+  const resolvedParams = await searchParams;
+  const editId = resolvedParams.edit;
+
   const { rows: categories } = await pool.query('SELECT * FROM testcategories ORDER BY id ASC');
-  const editId = searchParams.edit;
 
   // --- SERVER ACTIONS ---
   async function createCategory(formData: FormData) {

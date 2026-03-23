@@ -2,8 +2,14 @@ import { pool } from '@/lib/db';
 import { revalidatePath } from 'next/cache';
 import Link from 'next/link';
 
-export default async function MedicalTestsPage({ searchParams }: { searchParams: { edit?: string } }) {
-  // 1. Fetch Tests (with JOIN)
+export default async function MedicalTestsPage({ 
+  searchParams 
+}: { 
+  searchParams: Promise<{ edit?: string }> 
+}) {
+  const resolvedParams = await searchParams;
+  const editId = resolvedParams.edit;
+
   const { rows: tests } = await pool.query(`
     SELECT mt.id, mt.name, mt.idcategory, mt.iduom, tc.name AS category, u.name AS unit, mt.normalmin, mt.normalmax
     FROM medicaltests mt
@@ -15,8 +21,6 @@ export default async function MedicalTestsPage({ searchParams }: { searchParams:
   // 2. Fetch Dropdown Data
   const { rows: categories } = await pool.query('SELECT id, name FROM testcategories');
   const { rows: uoms } = await pool.query('SELECT id, name FROM uom');
-
-  const editId = searchParams.edit;
 
   // --- SERVER ACTIONS ---
   async function createTest(formData: FormData) {
