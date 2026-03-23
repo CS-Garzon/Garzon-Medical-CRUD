@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useRef } from "react";
 import { useRouter } from "next/navigation";
-import { House, UserCog, ChevronDown, ShieldCheck, LucideIcon, LogOut } from "lucide-react";
+import { House, UserCog, ChevronDown, ShieldCheck, LucideIcon, LogOut, Stethoscope } from "lucide-react";
 import { useSession, signOut } from "@/lib/auth-client";
 import ConfirmModal from "@/components/ConfirmModal";
 import { showMessage } from "@/components/MessageModal";
@@ -12,7 +12,6 @@ import EditUserModal from "./admin/users/EditUserModal";
 import ChangeUserPasswordModal from "./admin/users/ChangeUserPasswordModal";
 import { getMyProfile, updateMyProfile, changeMyPassword, UserProfile } from "./actions";
 
-// --- Reusable Dropdown Component ---
 interface NavItem {
   label: string;
   onClick: () => void;
@@ -56,7 +55,6 @@ function NavDropdown({ label, Icon, items, isOpen, onToggle }: {
   );
 }
 
-// --- Main Layout ---
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const { data: session, isPending } = useSession();
@@ -65,7 +63,6 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   const [currentUserProfile, setCurrentUserProfile] = useState<UserProfile | null>(null);
   const [isChangePasswordOpen, setIsChangePasswordOpen] = useState(false);
 
-  // Store the initial user ID to detect session changes
   const initialUserId = useRef<string | null>(null);
   const initializationRef = useRef(false);
 
@@ -90,14 +87,11 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   }, [session, isPending, router]);
 
   const toggleMenu = (name: string) => setOpenMenu(openMenu === name ? null : name);
-  
+
   const openEditProfile = async () => {
     setOpenMenu(null);
     try {
-      // Use the INITIAL user ID, not the potentially updated session ID
       const targetUserId = initialUserId.current;
-      
-      // Pass current session ID to verify we are still the same user
       const profile = await getMyProfile(targetUserId || undefined);
       if (profile) {
         setCurrentUserProfile(profile);
@@ -105,13 +99,12 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       } else {
         await showMessage("Failed to fetch profile");
       }
-    } catch (error: unknown) {
-      if (error instanceof Error && (error.message === "SessionMismatch" || error.message.includes("SessionMismatch"))) {
+    } catch (error: any) {
+      if (error.message?.includes("SessionMismatch")) {
         await showMessage("Session changed in another tab. Reloading...");
         window.location.reload();
         return;
       }
-      console.error("Error fetching profile:", error);
       await showMessage("Error fetching profile");
     }
   };
@@ -119,10 +112,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   const openChangePassword = async () => {
     setOpenMenu(null);
     try {
-      // Use the INITIAL user ID
       const targetUserId = initialUserId.current;
-
-      // Pass current session ID to verify we are still the same user
       const profile = await getMyProfile(targetUserId || undefined);
       if (profile) {
         setCurrentUserProfile(profile);
@@ -130,37 +120,28 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       } else {
         await showMessage("Failed to fetch profile");
       }
-    } catch (error: unknown) {
-      if (error instanceof Error && (error.message === "SessionMismatch" || error.message.includes("SessionMismatch"))) {
+    } catch (error: any) {
+      if (error.message?.includes("SessionMismatch")) {
         await showMessage("Session changed in another tab. Reloading...");
         window.location.reload();
         return;
       }
-      console.error("Error fetching profile:", error);
       await showMessage("Error fetching profile");
     }
   };
 
-  const handleEditProfileSubmit = async (data: {
-    id: string;
-    email: string;
-    name: string;
-    fullname: string;
-    birthdate: string;
-    gender: string;
-  }) => {
+  const handleEditProfileSubmit = async (data: any) => {
     try {
       await updateMyProfile(data);
       setIsEditProfileOpen(false);
       router.refresh();
       await showMessage("Profile updated successfully.");
-    } catch (error: unknown) {
-      if (error instanceof Error && (error.message === "SessionMismatch" || error.message.includes("SessionMismatch"))) {
-        await showMessage("Session changed in another tab. Reloading...");
+    } catch (error: any) {
+      if (error.message?.includes("SessionMismatch")) {
+        await showMessage("Session changed. Reloading...");
         window.location.reload();
         return;
       }
-      console.error("Error updating profile:", error);
       await showMessage("Failed to update profile");
     }
   };
@@ -169,31 +150,15 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     try {
         await changeMyPassword(userId, newPassword);
         setIsChangePasswordOpen(false);
-        // Optional: Sign out the user or show success message?
-        // For now, just close modal.
         await showMessage("Password changed successfully.");
-    } catch (error: unknown) {
-        if (error instanceof Error && (error.message === "SessionMismatch" || error.message.includes("SessionMismatch"))) {
-            await showMessage("Session changed in another tab. Reloading...");
+    } catch (error: any) {
+        if (error.message?.includes("SessionMismatch")) {
+            await showMessage("Session changed. Reloading...");
             window.location.reload();
             return;
         }
-        console.error("Error changing password:", error);
         await showMessage("Failed to change password");
     }
-  };
-
-  const handleAction = async (action: string) => {
-    setOpenMenu(null);
-    if (action === "Role Management") {
-      router.push("/dashboard/admin/roles");
-      return;
-    }
-    if (action === "User Management") {
-      router.push("/dashboard/admin/users");
-      return;
-    }
-    await showMessage(`Clicked: ${action}`);
   };
 
   const handleLogout = async () => {
@@ -210,31 +175,29 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     }
   };
 
+  // Nav arrays moved here to fix hoisting
   const profileItems: NavItem[] = [
     { label: "Edit My Profile", onClick: openEditProfile },
     { label: "Change Password", onClick: openChangePassword },
   ];
 
-  const adminItems = [
-    { label: "User Management", onClick: () => handleAction("User Management") },
-    // CHANGED: Removed router.push and replaced with handleAction to show the alert
-    { label: "Role Management", onClick: () => handleAction("Role Management") },
+  // --- CHANGED: Updated links to point INSIDE /dashboard ---
+  const medicalItems: NavItem[] = [
+    { label: "Medical Tests", onClick: () => { router.push("/dashboard/medicaltests"); setOpenMenu(null); } },
+    { label: "Test Categories", onClick: () => { router.push("/dashboard/categories"); setOpenMenu(null); } },
+    { label: "Units (UOM)", onClick: () => { router.push("/dashboard/uom"); setOpenMenu(null); } },
   ];
 
-  const handleTimeoutLogout = async () => {
-    await signOut();
-    router.push("/");
-  };
+  const adminItems: NavItem[] = [
+    { label: "User Management", onClick: () => { router.push("/dashboard/admin/users"); setOpenMenu(null); } },
+    { label: "Role Management", onClick: () => { router.push("/dashboard/admin/roles"); setOpenMenu(null); } },
+  ];
 
   return (
-    <SessionTimeoutWrapper
-      timeoutMinutes={20}
-      countdownSeconds={60}
-      onLogout={handleTimeoutLogout}
-    >
+    <SessionTimeoutWrapper timeoutMinutes={20} countdownSeconds={60} onLogout={async () => { await signOut(); router.push("/"); }}>
       <SessionSync />
       <div className="min-h-screen flex flex-col bg-gray-50">
-        <header className="bg-blue-600 shadow px-6 py-2 flex items-center justify-between text-white">
+        <header className="bg-blue-600 shadow px-6 py-2 flex items-center justify-between text-white border-b border-blue-500">
           <button
             onClick={() => { router.push("/dashboard"); setOpenMenu(null); }}
             className="flex items-center gap-2 text-lg font-bold px-4 py-2 rounded hover:bg-white hover:text-blue-600 transition-colors"
@@ -243,57 +206,36 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           </button>
 
           <div className="flex items-center gap-6">
-            <NavDropdown 
-              label="My Profile" Icon={UserCog} items={profileItems} 
-              isOpen={openMenu === "profile"} onToggle={() => toggleMenu("profile")} 
-            />
-            <NavDropdown 
-              label="Admin" Icon={ShieldCheck} items={adminItems} 
-              isOpen={openMenu === "admin"} onToggle={() => toggleMenu("admin")} 
-            />
+            {/* Medical Dropdown with pulsing "New" badge */}
+            <div className="relative flex items-center">
+              <NavDropdown 
+                label="Medical" Icon={Stethoscope} items={medicalItems} 
+                isOpen={openMenu === "medical"} onToggle={() => toggleMenu("medical")} 
+              />
+              <span className="absolute -right-2 -top-1 bg-yellow-400 text-black text-[10px] font-black px-1.5 py-0.5 rounded-full animate-pulse uppercase shadow-sm border border-black/10">
+                New
+              </span>
+            </div>
+
+            <NavDropdown label="My Profile" Icon={UserCog} items={profileItems} isOpen={openMenu === "profile"} onToggle={() => toggleMenu("profile")} />
+            <NavDropdown label="Admin" Icon={ShieldCheck} items={adminItems} isOpen={openMenu === "admin"} onToggle={() => toggleMenu("admin")} />
             
-            <button
-              onClick={handleLogout}
-              className="flex items-center gap-2 text-lg font-bold px-4 py-2 rounded hover:bg-red-600 hover:text-white text-red-100 transition-colors ml-2 border border-transparent hover:border-red-400"
-              title="Logout"
-            >
+            <button onClick={handleLogout} className="flex items-center gap-2 text-lg font-bold px-4 py-2 rounded hover:bg-red-700 text-red-100 transition-colors ml-2">
               <LogOut size={20} />
             </button>
           </div>
         </header>
 
-        <main className="flex-1 p-6">{children}</main>
+        {/* Main content now inherits the header */}
+        <main className="flex-1 p-6 bg-gray-900">{children}</main>
 
         <footer className="bg-blue-600 text-white p-3 flex justify-between text-sm border-t border-blue-500">
-          <span className="font-semibold">
-            {(() => {
-              const rawName = session?.user?.name || session?.user?.email || "";
-              // Remove " user" from the end (case insensitive)
-              const cleanName = rawName.replace(/ user$/i, "");
-              return `User: ${cleanName}`;
-            })()}
-          </span>
+          <span className="font-semibold">User: {session?.user?.name?.replace(/ user$/i, "") || session?.user?.email}</span>
           <span>© {new Date().getFullYear()} My Dashboard App</span>
         </footer>
-
-        {/* Edit Profile Modal */}
-        <EditUserModal 
-          isOpen={isEditProfileOpen}
-          onClose={() => setIsEditProfileOpen(false)}
-          onEdit={handleEditProfileSubmit}
-          user={currentUserProfile}
-          title="Edit My Profile"
-        />
-
-        {/* Change Password Modal */}
-        <ChangeUserPasswordModal 
-          isOpen={isChangePasswordOpen}
-          onClose={() => setIsChangePasswordOpen(false)}
-          onChangePassword={handleChangePasswordSubmit}
-          user={currentUserProfile}
-          title="Change My Password"
-        />
       </div>
+      <EditUserModal isOpen={isEditProfileOpen} onClose={() => setIsEditProfileOpen(false)} onEdit={handleEditProfileSubmit} user={currentUserProfile} title="Edit My Profile" />
+      <ChangeUserPasswordModal isOpen={isChangePasswordOpen} onClose={() => setIsChangePasswordOpen(false)} onChangePassword={handleChangePasswordSubmit} user={currentUserProfile} title="Change My Password" />
     </SessionTimeoutWrapper>
   );
 }

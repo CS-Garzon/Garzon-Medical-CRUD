@@ -2,14 +2,11 @@ import { pool } from '@/lib/db';
 import { revalidatePath } from 'next/cache';
 import Link from 'next/link';
 
-export default async function MedicalTestsPage({ 
-  searchParams 
-}: { 
-  searchParams: Promise<{ edit?: string }> 
-}) {
+export default async function MedicalTestsPage({ searchParams }: { searchParams: Promise<{ edit?: string }> }) {
   const resolvedParams = await searchParams;
   const editId = resolvedParams.edit;
 
+  // 2. Fetch Tests (with JOIN)
   const { rows: tests } = await pool.query(`
     SELECT mt.id, mt.name, mt.idcategory, mt.iduom, tc.name AS category, u.name AS unit, mt.normalmin, mt.normalmax
     FROM medicaltests mt
@@ -18,7 +15,7 @@ export default async function MedicalTestsPage({
     ORDER BY mt.id ASC;
   `);
 
-  // 2. Fetch Dropdown Data
+  // 3. Fetch Dropdown Data
   const { rows: categories } = await pool.query('SELECT id, name FROM testcategories');
   const { rows: uoms } = await pool.query('SELECT id, name FROM uom');
 
@@ -29,7 +26,7 @@ export default async function MedicalTestsPage({
       'INSERT INTO medicaltests (name, idcategory, iduom, normalmin, normalmax) VALUES ($1, $2, $3, $4, $5)',
       [formData.get('name'), formData.get('idcategory'), formData.get('iduom'), formData.get('normalmin'), formData.get('normalmax')]
     );
-    revalidatePath('/medicaltests');
+    revalidatePath('/dashboard/medicaltests');
   }
 
   async function updateTest(formData: FormData) {
@@ -48,8 +45,17 @@ export default async function MedicalTestsPage({
   }
 
   return (
-    <div className="p-8 max-w-7xl mx-auto text-white min-h-screen">
-      <h1 className="text-3xl font-bold mb-6 text-blue-400">Medical Tests Management</h1>
+    <div className="max-w-7xl mx-auto text-white">
+      {/* NEW HEADER SECTION */}
+      <div className="mb-8 border-b border-gray-800 pb-6 flex justify-between items-center">
+        <div>
+          <h1 className="text-4xl font-black text-blue-400 tracking-tight uppercase">Medical Tests</h1>
+          <p className="text-gray-400 text-sm mt-1 font-medium">Management and relational database overview</p>
+        </div>
+        <div className="bg-blue-600/10 border border-blue-500/20 px-4 py-2 rounded text-blue-400 text-xs font-mono">
+          TABLE: medicaltests
+        </div>
+      </div>
       
       {/* CREATE FORM */}
       {!editId && (
@@ -90,7 +96,6 @@ export default async function MedicalTestsPage({
             {tests.map((test) => (
               <tr key={test.id} className="hover:bg-gray-900/50">
                 {editId === test.id.toString() ? (
-                  /* EDIT ROW */
                   <td colSpan={5} className="p-4">
                     <form action={updateTest} className="grid grid-cols-6 gap-4 items-center">
                       <input type="hidden" name="id" value={test.id} />
@@ -112,7 +117,6 @@ export default async function MedicalTestsPage({
                     </form>
                   </td>
                 ) : (
-                  /* VIEW ROW */
                   <>
                     <td className="px-6 py-4 font-medium text-blue-400">{test.name}</td>
                     <td className="px-6 py-4 text-gray-300">{test.category}</td>
